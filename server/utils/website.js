@@ -10,7 +10,8 @@ const headers = helmet({
     directives: {
       scriptSrc: ["'self'", 'https://accounts.google.com/gsi/client'],
       frameSrc: ['https://accounts.google.com/gsi/'],
-      connectSrc: ["'self'", 'https://accounts.google.com/gsi/'],
+      // the service worker downloads the fonts itself, which counts as "connect"
+      connectSrc: ["'self'", 'https://accounts.google.com/gsi/', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'],
       styleSrc: ["'self'", "'unsafe-inline'", 'https://accounts.google.com/gsi/style', 'https://fonts.googleapis.com'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com'],
       imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
