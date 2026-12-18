@@ -129,5 +129,8 @@ const fetchGutenbergChapters = async (gutenbergId, wordsPerPage = 800) => {
   }
 }
 
+const fetchGutenbergPages = async (gutenbergId, wordsPerPage = 800) => (await loadSplitBook(gutenbergId, wordsPerPage)).pages
+
 module.exports = fetchGutenbergPage
+module.exports.fetchGutenbergPages = fetchGutenbergPages
 module.exports.fetchGutenbergChapters = fetchGutenbergChapters

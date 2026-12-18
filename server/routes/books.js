@@ -9,6 +9,7 @@ const {
   getBook,
   getBookPage,
   getBookChapters,
+  getOfflineBook,
   getBookReviews,
   addReview,
   updateReview,
@@ -28,6 +29,7 @@ router.get('/recommended', protect, getRecommendedBooks)
 router.get('/:id', validateIds('id'), optionalProtect, getBook)
 router.get('/:id/chapters', pageLimiter, validateIds('id'), optionalProtect, getBookChapters)
 router.get('/:id/pages/:pageNumber', pageLimiter, validateIds('id'), optionalProtect, getBookPage)
+router.get('/:id/offline', pageLimiter, validateIds('id'), protect, getOfflineBook)
 router.get('/:id/reviews', validateIds('id'), getBookReviews)
 router.post('/:id/reviews', writeLimiter, validateIds('id'), protect, requireVerified, validate(schemas.review), addReview)
 router.put('/:id/reviews', writeLimiter, validateIds('id'), protect, requireVerified, validate(schemas.review), updateReview)

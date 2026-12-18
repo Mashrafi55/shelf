@@ -212,7 +212,9 @@ function Home() {
               <div style={{
                 textAlign: 'center', padding: '80px', fontFamily: 'Newsreader, serif',
                 fontSize: '24px', color: colors.muted, fontStyle: 'italic',
-              }}>{failed ? 'Could not load books. Please refresh in a moment.' : 'No books yet. Check back soon.'}</div>
+              }}>{failed
+                ? <>Could not load books. Please refresh in a moment, or <Link to="/downloads" style={{ color: accent }}>open your saved books</Link>.</>
+                : 'No books yet. Check back soon.'}</div>
             )}
           </>
         )}

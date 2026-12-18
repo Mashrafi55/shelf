@@ -8,6 +8,8 @@ import useAuthStore from '../store/authStore'
 import { API, ACCENT, ACCENT_DARK, COLORS, coverSrc } from '../constants'
 import useWindowSize from '../hooks/useWindowSize'
 import ReviewSection from '../components/ReviewSection'
+import SaveOfflineButton from '../components/SaveOfflineButton'
+import { isNetworkError } from '../utils/offlineBooks'
 import ChapterList from '../components/ChapterList'
 import LibraryStatusMenu from '../components/LibraryStatusMenu'
 import useFavouritesStore from '../store/favouritesStore'
@@ -52,9 +54,10 @@ function BookDetail() {
         setBook(bookRes.data)
         setReviews(reviewsRes.data)
         setPreviewPage(pageRes.data)
-      } catch {
-        toast.error('Book not found')
-        navigate('/')
+      } catch (error) {
+        const offline = isNetworkError(error)
+        toast.error(offline ? 'No internet connection' : 'Book not found')
+        navigate(offline ? '/downloads' : '/')
       } finally {
         setLoading(false)
       }
@@ -223,6 +226,8 @@ function BookDetail() {
                 <Heart size={18} fill={favourited ? accent : 'none'} />
               </button>
             </div>
+
+            {(book.owned || book.isFree) && <SaveOfflineButton bookId={id} />}
 
             {/* quick facts, so the left column is not just a cover and buttons */}
             <dl style={{ marginTop: '24px', display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: '8px 16px', fontFamily: 'Manrope, sans-serif', fontSize: '13px' }}>

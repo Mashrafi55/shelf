@@ -39,7 +39,9 @@ app.use('/api/books', require('./routes/books'))
 app.use('/api/user', require('./routes/user'))
 app.use('/api/admin', require('./routes/admin'))
 
-app.get('/', (req, res) => res.send('Shelf API running'))
+// SERVE_CLIENT=1 also serves the built website, so one address does everything
+if (process.env.SERVE_CLIENT === '1') require('./utils/website').serveWebsite(app)
+else app.get('/', (req, res) => res.send('Shelf API running'))
 
 // 404 + central error handler (bad JSON, oversized bodies, anything uncaught)
 app.use((req, res) => res.status(404).json({ message: 'Not found' }))

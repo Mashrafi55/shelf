@@ -5,6 +5,7 @@ import useAuthStyles from '../hooks/useAuthStyles'
 import AccountSection from '../components/settings/AccountSection'
 import { AppearanceSection, ReadingSection } from '../components/settings/ReadingSections'
 import InterestsSection from '../components/settings/InterestsSection'
+import AppSection from '../components/settings/AppSection'
 import PrivacySection from '../components/settings/PrivacySection'
 import { Button, Row, Section } from '../components/settings/ui'
 
@@ -52,6 +53,7 @@ function Settings() {
         <AppearanceSection />
         <ReadingSection />
         {ready && <InterestsSection account={account} reload={reload} />}
+        <AppSection />
         {ready && <PrivacySection account={account} />}
       </div>
     </div>

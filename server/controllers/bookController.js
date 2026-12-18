@@ -7,10 +7,15 @@ const Favourite = require('../models/Favourite')
 const fetchGutenbergPage = require('../utils/fetchGutenbergPage')
 const { fetchGutenbergChapters } = fetchGutenbergPage
 const { recalcBookRating } = require('../utils/ratings')
+const { allPages, inlineCover } = require('../utils/offlineBook')
 const { updatePopularity } = require('../utils/popularity')
 
 // drafts (unpublished books, e.g. fresh uploads) are visible to admins only
 const isHidden = (book, user) => !book.isPublished && user?.role !== 'admin'
+
+// signed-in readers have the whole of free books and of books they bought
+const ownsBook = async (user, book) =>
+  !!user && (book.isFree || !!(await Purchase.exists({ user: user._id, book: book._id })))
 
 // @GET /api/books - Get all published books
 const getBooks = async (req, res) => {
@@ -150,11 +155,7 @@ const getBookPage = async (req, res) => {
     }
 
     // ownership check
-    let owned = false
-    if (req.user) {
-      const purchase = await Purchase.findOne({ user: req.user._id, book: book._id })
-      owned = !!purchase || book.isFree
-    }
+    const owned = await ownsBook(req.user, book)
 
     // Non-owners of a paid book preview the story from Chapter 1; the author's preface
     // pages are for readers who own the book.
@@ -220,11 +221,7 @@ const getBookChapters = async (req, res) => {
     const book = await Book.findById(req.params.id)
     if (!book || isHidden(book, req.user)) return res.status(404).json({ message: 'Book not found' })
 
-    let owned = false
-    if (req.user) {
-      const purchase = await Purchase.findOne({ user: req.user._id, book: book._id })
-      owned = !!purchase || book.isFree
-    }
+    const owned = await ownsBook(req.user, book)
     const previewOnly = !owned && !book.isFree
 
     let raw = []
@@ -263,6 +260,30 @@ const getBookChapters = async (req, res) => {
     res.json({ chapters, totalPages: totalPages - offset })
   } catch (error) {
     res.status(500).json({ message: 'Something went wrong' })
+  }
+}
+
+// @GET /api/books/:id/offline - The whole book in one answer, to keep on the device
+const getOfflineBook = async (req, res) => {
+  try {
+    const book = await Book.findById(req.params.id)
+    if (!book || isHidden(book, req.user)) return res.status(404).json({ message: 'Book not found' })
+    if (!(await ownsBook(req.user, book))) return res.status(403).json({ message: 'Buy this book to save it offline' })
+
+    const [pages, cover] = await Promise.all([allPages(book), inlineCover(book.coverImage)])
+    if (!pages.length) return res.status(404).json({ message: 'This book has no pages yet' })
+    const { _id, title, author, isFree } = book
+    res.json({
+      book: { _id, title, author, isFree, owned: true, totalPages: pages.length },
+      cover,
+      chapters: pages
+        .filter(p => p.chapterNumber || p.chapterTitle)
+        .map(p => ({ page: p.pageNumber, label: chapterLabel(p.chapterNumber), title: p.chapterTitle, locked: false })),
+      pages,
+    })
+  } catch (error) {
+    console.error('Offline book failed:', error.message)
+    res.status(error.status || 502).json({ message: 'Could not prepare this book. Please try again.' })
   }
 }
 
@@ -371,6 +392,7 @@ module.exports = {
   getBook,
   getBookPage,
   getBookChapters,
+  getOfflineBook,
   getBookReviews,
   addReview,
   updateReview,

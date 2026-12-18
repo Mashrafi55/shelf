@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import axios from 'axios'
 import { API } from '../constants'
+import { clearOfflineBooks } from '../utils/offlineBooks'
 
 const readSaved = () => {
   try { return JSON.parse(localStorage.getItem('user') || 'null') } catch { return null }
@@ -19,6 +20,7 @@ const useAuthStore = create((set, get) => ({
   logout: () => {
     localStorage.removeItem('user')
     set({ user: null })
+    clearOfflineBooks().catch(() => {})
     // the login cookie can only be removed by the server
     axios.post(`${API}/auth/logout`, {}, { withCredentials: true }).catch(() => {})
   },

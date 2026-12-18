@@ -14,6 +14,8 @@ import Admin from './pages/Admin'
 import Browse from './pages/Browse'
 import Settings from './pages/Settings'
 import RequireAuth from './components/RequireAuth'
+import AppStatus from './components/AppStatus'
+import Downloads from './pages/Downloads'
 import VerifyBanner from './components/VerifyBanner'
 import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
@@ -37,6 +39,7 @@ function App() {
     <>
       <Navbar />
       <main style={{ paddingTop: '64px' }}>
+        <AppStatus />
         <VerifyBanner />
         <Routes>
           <Route path="/" element={<Home />} />
@@ -49,6 +52,7 @@ function App() {
           <Route path="/book/:id" element={<BookDetail />} />
           <Route path="/read/:id" element={<Reader />} />
           <Route path="/onboarding" element={<RequireAuth><Onboarding /></RequireAuth>} />
+          <Route path="/downloads" element={<Downloads />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/profile" element={<Navigate to="/settings" replace />} />
           <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />

@@ -6,6 +6,7 @@ import toast from 'react-hot-toast'
 import { useTheme } from '../context/ThemeContext'
 import useAuthStore from '../store/authStore'
 import usePreferences, { FONTS, FONT_SIZE, PAGE_WIDTHS } from '../store/preferencesStore'
+import { getLocalProgress, getOfflineBook, isNetworkError, saveProgress, syncProgress } from '../utils/offlineBooks'
 import { API, ACCENT, ACCENT_DARK, COLORS } from '../constants'
 import useWindowSize from '../hooks/useWindowSize'
 import ChapterPanel from '../components/ChapterPanel'
@@ -27,32 +28,49 @@ function Reader() {
   const [loading, setLoading] = useState(true)
   const [pageData, setPageData] = useState(null)
   const [totalPages, setTotalPages] = useState(0)
+  const [saved, setSaved] = useState(null) // this book's copy on the device, when there is one
 
   const colors = COLORS[darkMode ? 'dark' : 'light']
   const accent = darkMode ? ACCENT_DARK : ACCENT
 
   useEffect(() => {
+    // ?page=N (from a chapter link) wins over the saved position
+    const wanted = parseInt(searchParams.get('page'), 10)
+    const openSaved = async (copy) => {
+      const progress = await getLocalProgress(id, user)
+      const page = wanted >= 1 ? wanted : progress?.lastPage || 1
+      setSaved(copy)
+      setBook(copy.book)
+      setTotalPages(copy.pages.length)
+      setChapters(copy.chapters)
+      setCurrentPage(Math.min(page, copy.pages.length) - 1)
+    }
     const fetchBook = async () => {
+      const copy = await getOfflineBook(id, user)
       try {
-        const headers = user ? { Authorization: `Bearer ${user.token}` } : {}
-        const { data } = await axios.get(`${API}/books/${id}`, { headers })
+        if (copy && !navigator.onLine) return await openSaved(copy)
+        // with a copy at hand there is no need to wait long for a bad connection
+        const options = { headers: user ? { Authorization: `Bearer ${user.token}` } : {}, timeout: copy ? 5000 : 0 }
+        const { headers } = options
+        if (user) await syncProgress(user)
+        const { data } = await axios.get(`${API}/books/${id}`, options)
+        setSaved(copy?.pages.length === data.totalPages ? copy : null)
         setBook(data)
         setTotalPages(data.totalPages || data.pages?.length || 0)
         if (user && data.owned) {
-          const progressRes = await axios.get(`${API}/user/profile`, { headers })
+          const progressRes = await axios.get(`${API}/user/profile`, options)
           const progress = progressRes.data.readingProgress?.find(
             p => p.book === id || p.book?._id === id
           )
           if (progress) setCurrentPage(progress.lastPage - 1)
         }
-        // ?page=N (from a chapter link) wins over the saved position
-        const wanted = parseInt(searchParams.get('page'), 10)
         if (wanted >= 1) setCurrentPage(wanted - 1)
         axios.get(`${API}/books/${id}/chapters`, { headers })
           .then(res => setChapters(res.data.chapters))
           .catch(() => {})
-      } catch {
-        toast.error('Could not load book')
+      } catch (error) {
+        if (copy && isNetworkError(error)) return await openSaved(copy)
+        toast.error(isNetworkError(error) ? 'No internet. Save books offline to read them anywhere.' : 'Could not load book')
         navigate('/')
       } finally {
         setLoading(false)
@@ -63,10 +81,12 @@ function Reader() {
   }, [id, user, navigate])
 
   // the page on screen is "loading" until the fetched page matches the one asked for
-  const pageLoading = pageData?.pageNumber !== currentPage + 1
+  const savedPage = saved?.pages[currentPage]
+  const shownPage = savedPage || pageData
+  const pageLoading = shownPage?.pageNumber !== currentPage + 1
 
   useEffect(() => {
-    if (!book || !totalPages) return
+    if (!book || !totalPages || savedPage) return
     const isLocked = !book.owned && !book.isFree && currentPage >= book.freePreviewPages
     if (isLocked) return
 
@@ -90,17 +110,15 @@ function Reader() {
       })
 
     return () => { cancelled = true }
-  }, [book, totalPages, currentPage, id, user, navigate])
+  }, [book, totalPages, currentPage, id, user, navigate, savedPage])
 
   useEffect(() => {
     if (!book || !user) return
     const timeout = setTimeout(async () => {
       try {
-        await axios.put(`${API}/user/progress`, {
-          bookId: id, lastPage: currentPage + 1
-        }, { headers: { Authorization: `Bearer ${user.token}` } })
+        await saveProgress(id, currentPage + 1, user)
       } catch (error) {
-        console.error(error)
+        if (!isNetworkError(error)) console.error(error) // offline: sent later
       }
     }, 2000)
     return () => clearTimeout(timeout)
@@ -234,25 +252,25 @@ function Reader() {
               fontFamily: 'Manrope, sans-serif', fontSize: '11px', textTransform: 'uppercase',
               letterSpacing: '0.1em', color: accent, marginBottom: '32px', fontWeight: '600',
             }}>Page {currentPage + 1} of {totalPages}</p>
-            {(pageData?.chapterNumber || pageData?.chapterTitle) && (
+            {(shownPage?.chapterNumber || shownPage?.chapterTitle) && (
               <div style={{ textAlign: 'center', margin: '48px 0' }}>
-                {pageData.chapterNumber && (
+                {shownPage.chapterNumber && (
                   <p style={{
                     fontFamily: 'Manrope, sans-serif', fontSize: '12px', textTransform: 'uppercase',
                     letterSpacing: '0.15em', color: accent, fontWeight: '600', marginBottom: '12px',
-                  }}>{/^[ivxlcdm\d]+$/i.test(pageData.chapterNumber) ? `Chapter ${pageData.chapterNumber}` : pageData.chapterNumber}</p>
+                  }}>{/^[ivxlcdm\d]+$/i.test(shownPage.chapterNumber) ? `Chapter ${shownPage.chapterNumber}` : shownPage.chapterNumber}</p>
                 )}
-                {pageData.chapterTitle && (
+                {shownPage.chapterTitle && (
                   <h2 style={{
                     fontFamily: FONTS[font].family, fontSize: `${fontSize + 8}px`,
                     color: colors.text, fontWeight: '400', margin: 0,
-                  }}>{pageData.chapterTitle}</h2>
+                  }}>{shownPage.chapterTitle}</h2>
                 )}
               </div>
             )}
             <div data-testid="page-text" style={{ fontFamily: FONTS[font].family, fontSize: `${fontSize}px`, color: colors.text, lineHeight, textAlign: isMobile ? 'left' : 'justify' }}>
-              {(pageData?.content || '').split(/\n\n+/).filter(Boolean).map((para, i) => (
-                <p key={i} style={{ margin: '0 0 1.1em', textIndent: i === 0 && !pageData?.chapterTitle ? 0 : '1.5em' }}>
+              {(shownPage?.content || '').split(/\n\n+/).filter(Boolean).map((para, i) => (
+                <p key={i} style={{ margin: '0 0 1.1em', textIndent: i === 0 && !shownPage?.chapterTitle ? 0 : '1.5em' }}>
                   {para.replace(/_/g, '')}
                 </p>
               ))}

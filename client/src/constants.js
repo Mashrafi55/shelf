@@ -1,4 +1,4 @@
-export const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+export const API = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
 // uploaded covers are stored as "/api/covers/<id>" - they live on the API server, not the web app
 export const API_ORIGIN = API.replace(/\/api\/?$/, '')
 export const coverSrc = (url) => (typeof url === 'string' && url.startsWith('/api/') ? API_ORIGIN + url : url)
