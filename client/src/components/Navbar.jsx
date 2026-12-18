@@ -37,7 +37,11 @@ function Navbar() {
           fontFamily: 'Newsreader, serif', fontSize: '28px',
           fontStyle: 'italic', color: accent,
           textDecoration: 'none', letterSpacing: '-0.02em',
-        }}>Shelf</Link>
+          display: 'flex', alignItems: 'center', gap: '10px',
+        }}>
+          <img src="/favicon.svg" alt="" width="34" height="34" style={{ display: 'block', flexShrink: 0 }} />
+          Shelf
+        </Link>
 
         {/* Desktop Nav */}
         {!isMobile && (
