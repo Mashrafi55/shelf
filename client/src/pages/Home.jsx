@@ -202,6 +202,11 @@ function Home() {
             {user && recommended.length > 0 && <Section title="Recommended for You" books={recommended} />}
             {popular.length > 0 && <Section title="Popular Now" books={popular} />}
             {topRated.length > 0 && <Section title="Top Rated" books={topRated} />}
+            {topRated.length === 0 && allBooks.length > 0 && (
+              <p style={{ margin: '0 0 64px', fontFamily: 'Newsreader, serif', fontSize: '20px', fontStyle: 'italic', color: colors.muted }}>
+                No ratings yet. <Link to="/browse" style={{ color: accent }}>Be the first to rate a book.</Link>
+              </p>
+            )}
             {allBooks.length > 0 && <Section title="All Books" books={allBooks} />}
             {allBooks.length === 0 && (
               <div style={{

@@ -44,6 +44,7 @@ npm run dev               # http://localhost:5173
 | `npm run warm` | Download and split every Gutenberg book into the disk cache (`server/cache`) so first reads are instant. |
 | `npm run create-admin` | Create (or promote) an admin: `ADMIN_EMAIL=you@x.com ADMIN_PASSWORD='...' npm run create-admin`. |
 | `npm run update-genres` | Pick the genre of every Gutenberg book again (replaces genres chosen by hand). Add `-- --dry` to preview. |
+| `npm run update-popularity` | Refresh Gutenberg download counts and recalculate the Popular and Top rated order. |
 | `npm run export` | Dump users and books to `server/backups/<timestamp>.json`. |
 
 ## Environment variables

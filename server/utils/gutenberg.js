@@ -50,6 +50,7 @@ const parseRdf = (xml, id) => {
   return {
     id,
     title: cleanTitle(title),
+    downloads: Number(text('pgterms:downloads')) || 0,
     authors: blocks('dcterms:creator').filter(b => b.includes('<pgterms:name>')).map(b => ({
       name: text('pgterms:name', b),
       birth_year: Number(text('pgterms:birthdate', b)) || null,
@@ -81,7 +82,7 @@ const fetchMeta = async (id) => {
   if (res.status === 404) throw new Error('Book not found on Gutendex')
   if (!res.ok) throw new Error('Gutendex unreachable')
   const data = await res.json()
-  return { ...data, id }
+  return { ...data, id, downloads: data.download_count || 0 }
 }
 
 // ---------- Text fetching & cleaning ----------
@@ -476,6 +477,7 @@ const getGutenbergBook = async (id) => {
     coverImage: meta.formats?.['image/jpeg'] || generateCover(meta.title, author),
     generatedCover: !meta.formats?.['image/jpeg'],
     genre: genreOf(meta),
+    gutenbergDownloads: meta.downloads,
     price: '',
     isFree: false,
     freePreviewPages: Math.min(4, pages.length),

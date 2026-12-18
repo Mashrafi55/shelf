@@ -4,6 +4,7 @@ const Purchase = require('../models/Purchase')
 const Bookmark = require('../models/Bookmark')
 const Favourite = require('../models/Favourite')
 const SavedBook = require('../models/SavedBook')
+const { updatePopularity } = require('../utils/popularity')
 
 // @GET /api/user/profile
 const getProfile = async (req, res) => {
@@ -89,6 +90,7 @@ const addToLibrary = async (req, res) => {
       { $set: { status: req.body.status }, $setOnInsert: { user: req.user._id, book: book._id } },
       { upsert: true, new: true }
     )
+    await updatePopularity(book._id)
     res.status(201).json({ message: 'Library updated', inLibrary: true, libraryStatus: entry.status })
   } catch (error) {
     res.status(500).json({ message: 'Something went wrong' })
@@ -99,6 +101,7 @@ const addToLibrary = async (req, res) => {
 const removeFromLibrary = async (req, res) => {
   try {
     await SavedBook.deleteOne({ user: req.user._id, book: req.params.bookId })
+    await updatePopularity(req.params.bookId)
     res.json({ message: 'Removed from your library', inLibrary: false })
   } catch (error) {
     res.status(500).json({ message: 'Something went wrong' })
@@ -127,10 +130,12 @@ const toggleFavourite = async (req, res) => {
 
     if (existing) {
       await existing.deleteOne()
+      await updatePopularity(req.params.bookId)
       return res.json({ message: 'Removed from favourites', favourited: false })
     }
 
     await Favourite.create({ user: req.user._id, book: req.params.bookId })
+    await updatePopularity(req.params.bookId)
     res.json({ message: 'Added to favourites', favourited: true })
   } catch (error) {
     res.status(500).json({ message: error.message })
@@ -213,6 +218,8 @@ const updateProgress = async (req, res) => {
       )
       await SavedBook.updateOne({ user: req.user._id, book: bookId, status: 'plan_to_read' }, { status: 'reading' })
     }
+    // only the first time: turning pages does not make a book more popular
+    if (progressIndex === -1) await updatePopularity(bookId)
     res.json({ message: 'Progress saved' })
   } catch (error) {
     res.status(500).json({ message: error.message })

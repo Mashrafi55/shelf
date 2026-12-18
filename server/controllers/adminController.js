@@ -7,6 +7,8 @@ const Cover = require('../models/Cover')
 const { parseUpload } = require('../utils/importFile')
 const { generateCover } = require('../utils/gutenberg')
 const { recalcBookRating } = require('../utils/ratings')
+const { updatePopularity } = require('../utils/popularity')
+const { refreshDownloads } = require('../utils/gutenbergDownloads')
 const { getGutenbergBook } = require('../utils/gutenberg')
 const { browseCatalog } = require('../utils/catalog')
 
@@ -28,6 +30,8 @@ const addBook = async (req, res) => {
       frontPages: frontPages || 0
     })
     res.status(201).json(book)
+    // after answering: the admin should not wait for this
+    refreshDownloads(book).catch(() => {}).then(() => updatePopularity(book._id))
   } catch (error) {
     res.status(500).json({ message: error.message })
   }
@@ -148,6 +152,7 @@ const addGutenbergBook = async (req, res) => {
     if (existing) return res.status(409).json({ message: 'Already in the catalogue', title: existing.title })
     const { pages, ...data } = await getGutenbergBook(id)
     const book = await Book.create({ ...data, price: 0, isFree: true, pages: [] })
+    await updatePopularity(book._id)
     res.status(201).json({ title: book.title, author: book.author, totalPages: book.totalPages })
   } catch (error) {
     const notFound = /not found/i.test(error.message)

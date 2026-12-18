@@ -7,6 +7,7 @@ const Favourite = require('../models/Favourite')
 const fetchGutenbergPage = require('../utils/fetchGutenbergPage')
 const { fetchGutenbergChapters } = fetchGutenbergPage
 const { recalcBookRating } = require('../utils/ratings')
+const { updatePopularity } = require('../utils/popularity')
 
 // drafts (unpublished books, e.g. fresh uploads) are visible to admins only
 const isHidden = (book, user) => !book.isPublished && user?.role !== 'admin'
@@ -29,8 +30,8 @@ const getBooks = async (req, res) => {
     }
 
     let sortOption = { createdAt: -1 }
-    if (sort === 'popular') sortOption = { purchaseCount: -1 }
-    if (sort === 'rating') sortOption = { averageRating: -1 }
+    if (sort === 'popular') sortOption = { popularity: -1 }
+    if (sort === 'rating') sortOption = { ratingScore: -1, popularity: -1 }
     if (sort === 'price_low') sortOption = { price: 1 }
     if (sort === 'price_high') sortOption = { price: -1 }
 
@@ -65,7 +66,8 @@ const getGenres = async (req, res) => {
 const getPopularBooks = async (req, res) => {
   try {
     const books = await Book.find({ isPublished: true })
-      .sort({ purchaseCount: -1 })
+      .select('-pages')
+      .sort({ popularity: -1, _id: -1 })
       .limit(6)
     res.json(books)
   } catch (error) {
@@ -77,7 +79,8 @@ const getPopularBooks = async (req, res) => {
 const getTopRatedBooks = async (req, res) => {
   try {
     const books = await Book.find({ isPublished: true, totalRatings: { $gt: 0 } })
-      .sort({ averageRating: -1 })
+      .select('-pages')
+      .sort({ ratingScore: -1, popularity: -1, _id: -1 })
       .limit(6)
     res.json(books)
   } catch (error) {
@@ -351,6 +354,7 @@ const purchaseBook = async (req, res) => {
     // Increment purchase count
     book.purchaseCount += 1
     await book.save()
+    await updatePopularity(book._id)
 
     res.status(201).json({ message: 'Purchase successful', purchase })
   } catch (error) {

@@ -25,6 +25,10 @@ const bookSchema = new mongoose.Schema({
   averageRating: { type: Number, default: 0 },
   totalRatings: { type: Number, default: 0 },
   purchaseCount: { type: Number, default: 0 },
+  // used for sorting only, see utils/ratings.js and utils/popularity.js
+  ratingScore: { type: Number, default: 0 },
+  popularity: { type: Number, default: 0 },
+  gutenbergDownloads: { type: Number, default: 0 },
 }, { timestamps: true })
 
 module.exports = mongoose.model('Book', bookSchema)
