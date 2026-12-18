@@ -1,12 +1,13 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Edit, Trash2, Users, BookOpen, DollarSign, X, Download, Search, Loader2, Upload } from 'lucide-react'
+import { Plus, Edit, Trash2, Users, BookOpen, DollarSign, X, Download, Upload } from 'lucide-react'
 import axios from 'axios'
 import toast from 'react-hot-toast'
 import { useTheme } from '../context/ThemeContext'
 import useAuthStore from '../store/authStore'
 import { API, ACCENT, ACCENT_DARK, COLORS, GENRES, coverSrc } from '../constants'
 import useWindowSize from '../hooks/useWindowSize'
+import GutenbergImport from '../components/GutenbergImport'
 
 // fetches everything the admin dashboard shows (no React state in here)
 const requestAdminData = async (token) => {
@@ -36,14 +37,7 @@ function Admin() {
   const [uploading, setUploading] = useState(false)
   const [coverUploading, setCoverUploading] = useState(false)
   const coverInputRef = useRef(null)
-  const [bulkText, setBulkText] = useState('')
-  const [bulkRunning, setBulkRunning] = useState(false)
-  const [bulkResults, setBulkResults] = useState([])
   const fileInputRef = useRef(null)
-  const [importQuery, setImportQuery] = useState('')
-  const [importResults, setImportResults] = useState([])
-  const [importLoading, setImportLoading] = useState(false)
-  const [importingId, setImportingId] = useState(null)
   const [form, setForm] = useState({
     title: '', author: '', description: '', coverImage: '',
     genre: 'Fiction', price: '', isFree: false, freePreviewPages: 4, isPublished: true,
@@ -224,52 +218,7 @@ function Admin() {
     }
   }
 
-  // paste Gutenberg ids or links (one per line / comma separated) and add them one after another
-  const handleBulkImport = async () => {
-    const ids = [...new Set((bulkText.match(/\d+/g) || []).filter(n => n.length <= 8))].slice(0, 50)
-    if (!ids.length) return toast.error('Paste at least one Gutenberg id or link')
-    setBulkRunning(true)
-    setBulkResults([])
-    for (const id of ids) {
-      let result
-      try {
-        const { data } = await axios.post(`${API}/admin/gutenberg/add/${id}`, {}, { headers })
-        result = { id, ok: true, text: `Added: ${data.title}` }
-      } catch (error) {
-        const data = error.response?.data
-        result = { id, ok: error.response?.status === 409, text: error.response?.status === 409 ? `Already have: ${data?.title}` : data?.message || 'Failed' }
-      }
-      setBulkResults(list => [...list, result])
-    }
-    setBulkRunning(false)
-    fetchAll()
-  }
-
-  const openImport = () => {
-    setImportQuery('')
-    setImportResults([])
-    setShowImport(true)
-  }
-
-  const handleGutenbergSearch = async (e) => {
-    e.preventDefault()
-    if (!importQuery.trim()) return
-    setImportLoading(true)
-    try {
-      const { data } = await axios.get(`${API}/admin/gutenberg/search`, {
-        params: { q: importQuery }, headers,
-      })
-      setImportResults(data)
-      if (data.length === 0) toast.error('No books found')
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Search failed')
-    } finally {
-      setImportLoading(false)
-    }
-  }
-
   const handleGutenbergImport = async (id) => {
-    setImportingId(id)
     try {
       const { data } = await axios.post(`${API}/admin/gutenberg/import/${id}`, {}, { headers })
       setEditingBook(null)
@@ -286,8 +235,6 @@ function Admin() {
       toast.success(`Imported ${data.totalPages} pages — review and save!`)
     } catch (error) {
       toast.error(error.response?.data?.message || 'Import failed')
-    } finally {
-      setImportingId(null)
     }
   }
 
@@ -380,7 +327,7 @@ function Admin() {
               }}>
                 <Upload size={16} /> {uploading ? 'Reading file...' : 'Upload PDF / EPUB / TXT'}
               </button>
-              <button onClick={openImport} style={{
+              <button onClick={() => setShowImport(true)} style={{
                 backgroundColor: 'transparent', color: accent, border: `1px solid ${accent}`,
                 padding: '12px 20px', borderRadius: '999px', cursor: 'pointer',
                 fontFamily: 'Manrope, sans-serif', fontSize: '13px',
@@ -497,132 +444,11 @@ function Admin() {
       </div>
 
       {showImport && (
-        <div style={{
-          position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.7)',
-          zIndex: 100, display: 'flex', alignItems: 'flex-start',
-          justifyContent: 'center', padding: isMobile ? '12px' : '24px', overflowY: 'auto',
-        }}>
-          <div style={{
-            backgroundColor: colors.bg, borderRadius: '16px', padding: isMobile ? '24px 18px' : '40px',
-            width: '100%', maxWidth: '560px', border: `1px solid ${colors.border}`, margin: 'auto',
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-              <h2 style={{ fontFamily: 'Newsreader, serif', fontSize: '28px', color: colors.text, fontWeight: '400' }}>
-                Import from Gutenberg
-              </h2>
-              <button onClick={() => setShowImport(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: colors.muted }}>
-                <X size={20} />
-              </button>
-            </div>
-            <p style={{ fontFamily: 'Manrope, sans-serif', fontSize: '13px', color: colors.muted, marginBottom: '24px' }}>
-              Search 70,000+ public-domain classics. Pick one and we'll split it into pages for you.
-            </p>
-
-            <form onSubmit={handleGutenbergSearch} style={{ display: 'flex', gap: '12px', marginBottom: '24px' }}>
-              <input
-                value={importQuery}
-                onChange={e => setImportQuery(e.target.value)}
-                placeholder='Try "sherlock holmes" or "frankenstein"...'
-                autoFocus
-                style={{
-                  flex: 1, border: `1px solid ${colors.border}`, borderRadius: '999px',
-                  padding: '12px 18px', backgroundColor: colors.card,
-                  fontFamily: 'Manrope, sans-serif', fontSize: '14px',
-                  color: colors.text, outline: 'none',
-                }}
-              />
-              <button type="submit" disabled={importLoading} style={{
-                backgroundColor: accent, color: colors.bg, border: 'none',
-                padding: '12px 18px', borderRadius: '999px', cursor: importLoading ? 'wait' : 'pointer',
-                display: 'flex', alignItems: 'center', gap: '6px',
-                fontFamily: 'Manrope, sans-serif', fontSize: '13px', fontWeight: '700',
-              }}>
-                {importLoading ? <Loader2 size={16} className="spin" /> : <Search size={16} />}
-                {importLoading ? '' : 'Search'}
-              </button>
-            </form>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {importResults.map(r => (
-                <div key={r.id} style={{
-                  display: 'flex', alignItems: 'center', gap: '14px',
-                  backgroundColor: colors.card, border: `1px solid ${colors.border}`,
-                  borderRadius: '12px', padding: '12px 14px',
-                }}>
-                  <div style={{
-                    width: '44px', height: '66px', borderRadius: '4px', overflow: 'hidden',
-                    backgroundColor: colors.border, flexShrink: 0,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    {r.cover
-                      ? <img src={r.cover} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                      : <BookOpen size={16} color={colors.muted} />}
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{
-                      fontFamily: 'Newsreader, serif', fontSize: '16px', color: colors.text,
-                      whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                    }}>{r.title}</p>
-                    <p style={{ fontFamily: 'Manrope, sans-serif', fontSize: '12px', color: colors.muted }}>
-                      {r.author} · {r.downloads.toLocaleString()} downloads
-                    </p>
-                  </div>
-                  <button onClick={() => handleGutenbergImport(r.id)} disabled={importingId === r.id} style={{
-                    backgroundColor: importingId === r.id ? colors.border : accent, color: colors.bg,
-                    border: 'none', padding: '8px 16px', borderRadius: '999px', cursor: 'pointer',
-                    fontFamily: 'Manrope, sans-serif', fontSize: '11px',
-                    textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: '700',
-                    
-                    display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0,
-                  }}>
-                    {importingId === r.id
-                      ? <><Loader2 size={13} className="spin" /> Fetching</>
-                      : 'Import'}
-                  </button>
-                </div>
-              ))}
-              {!importLoading && importResults.length === 0 && (
-                <p style={{ textAlign: 'center', padding: '32px', fontFamily: 'Newsreader, serif', fontSize: '17px', color: colors.muted, fontStyle: 'italic' }}>
-                  Search for a classic to get started.
-                </p>
-              )}
-              {importLoading && (
-                <p style={{ textAlign: 'center', padding: '32px', fontFamily: 'Newsreader, serif', fontSize: '17px', color: colors.muted, fontStyle: 'italic' }}>
-                  Searching Gutenberg...
-                </p>
-              )}
-            </div>
-
-            <div style={{ borderTop: `1px solid ${colors.border}`, marginTop: '24px', paddingTop: '20px' }}>
-              <p style={{ fontFamily: 'Manrope, sans-serif', fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: accent, marginBottom: '8px' }}>
-                Add many at once
-              </p>
-              <p style={{ fontFamily: 'Manrope, sans-serif', fontSize: '12px', color: colors.muted, marginBottom: '10px', lineHeight: 1.6 }}>
-                Paste Gutenberg book numbers or links (up to 50). They are added as free, published books.
-              </p>
-              <textarea value={bulkText} onChange={e => setBulkText(e.target.value)} rows={3} disabled={bulkRunning}
-                placeholder={'84\n1342\nhttps://www.gutenberg.org/ebooks/11'}
-                style={{
-                  width: '100%', border: `1px solid ${colors.border}`, borderRadius: '8px', padding: '10px 12px',
-                  backgroundColor: colors.card, color: colors.text, fontFamily: 'Manrope, sans-serif', fontSize: '14px', outline: 'none', resize: 'vertical',
-                }} />
-              <button onClick={handleBulkImport} disabled={bulkRunning} style={{
-                marginTop: '10px', backgroundColor: accent, color: colors.bg, border: 'none', borderRadius: '999px',
-                padding: '12px 20px', cursor: bulkRunning ? 'wait' : 'pointer', opacity: bulkRunning ? 0.7 : 1,
-                fontFamily: 'Manrope, sans-serif', fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em',
-              }}>{bulkRunning ? `Adding... (${bulkResults.length})` : 'Add these books'}</button>
-              {bulkResults.length > 0 && (
-                <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  {bulkResults.map(r => (
-                    <p key={r.id} style={{ fontFamily: 'Manrope, sans-serif', fontSize: '12px', color: r.ok ? '#4a7a4a' : '#b05a5a' }}>
-                      #{r.id} — {r.text}
-                    </p>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+        <GutenbergImport
+          token={token} colors={colors} accent={accent} isMobile={isMobile}
+          libraryIds={new Set(books.filter(b => b.gutenbergId).map(b => String(b.gutenbergId)))}
+          onReview={handleGutenbergImport} onImported={fetchAll} onClose={() => setShowImport(false)}
+        />
       )}
 
       {showForm && (

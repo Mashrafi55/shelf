@@ -7,7 +7,8 @@ const Cover = require('../models/Cover')
 const { parseUpload } = require('../utils/importFile')
 const { generateCover } = require('../utils/gutenberg')
 const { recalcBookRating } = require('../utils/ratings')
-const { searchGutenbergBooks, getGutenbergBook } = require('../utils/gutenberg')
+const { getGutenbergBook } = require('../utils/gutenberg')
+const { browseCatalog } = require('../utils/catalog')
 
 // @POST /api/admin/books - Add a book
 const addBook = async (req, res) => {
@@ -115,14 +116,15 @@ const getSales = async (req, res) => {
   }
 }
 
-// @GET /api/admin/gutenberg/search?q= - Search Project Gutenberg
-const searchGutenberg = async (req, res) => {
+// @GET /api/admin/gutenberg/catalog?q=&category=&page= - Browse or search every Gutenberg book, popular ones first
+const browseGutenberg = async (req, res) => {
   try {
-    const q = (req.query.q || '').trim()
-    if (!q) return res.status(400).json({ message: 'Search query required' })
-    res.json(await searchGutenbergBooks(q))
-  } catch {
-    res.status(502).json({ message: 'Could not reach Gutendex. Try again shortly.' })
+    const text = (value) => typeof value === 'string' ? value.slice(0, 200) : ''
+    const page = Math.max(1, Math.floor(Number(req.query.page)) || 1)
+    res.json(await browseCatalog({ query: text(req.query.q), category: text(req.query.category), page }))
+  } catch (error) {
+    console.error('Gutenberg catalogue:', error.message)
+    res.status(502).json({ message: 'Could not load the Gutenberg catalogue. Try again shortly.' })
   }
 }
 
@@ -199,4 +201,4 @@ const deleteReview = async (req, res) => {
   }
 }
 
-module.exports = { addBook, editBook, deleteBook, getAllBooks, getAllUsers, getSales, searchGutenberg, importGutenberg, deleteReview, uploadBook, addGutenbergBook, uploadCover }
+module.exports = { addBook, editBook, deleteBook, getAllBooks, getAllUsers, getSales, browseGutenberg, importGutenberg, deleteReview, uploadBook, addGutenbergBook, uploadCover }

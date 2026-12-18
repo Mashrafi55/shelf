@@ -8,7 +8,7 @@ const {
   getAllBooks,
   getAllUsers,
   getSales,
-  searchGutenberg,
+  browseGutenberg,
   importGutenberg,
   deleteReview,
   uploadBook,
@@ -20,6 +20,9 @@ const { isAdmin } = require('../middleware/isAdmin')
 const { validate, validateIds } = require('../middleware/validate')
 const { adminLimiter } = require('../middleware/rateLimiters')
 const schemas = require('../validators/schemas')
+
+// scrolling the catalogue makes many cheap requests, so only the general API limit applies to it
+router.get('/gutenberg/catalog', protect, isAdmin, browseGutenberg)
 
 router.use(adminLimiter, protect, isAdmin)
 
@@ -49,7 +52,6 @@ router.delete('/books/:id', validateIds('id'), deleteBook)
 router.delete('/reviews/:id', validateIds('id'), deleteReview)
 router.get('/users', getAllUsers)
 router.get('/sales', getSales)
-router.get('/gutenberg/search', searchGutenberg)
 router.post('/gutenberg/import/:id', importGutenberg)
 router.post('/gutenberg/add/:id', addGutenbergBook)
 

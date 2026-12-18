@@ -102,7 +102,7 @@ function Skeletons() {
 function Home() {
   const { darkMode } = useTheme()
   const { isMobile } = useWindowSize()
-  const { user } = useAuthStore()
+  const { user, logout } = useAuthStore()
   const [popular, setPopular] = useState([])
   const [topRated, setTopRated] = useState([])
   const [allBooks, setAllBooks] = useState([])
@@ -126,7 +126,11 @@ function Home() {
           axios.get(`${API}/books/genres`),
         ]
         if (user) {
-          requests.push(axios.get(`${API}/books/recommended`, { headers }))
+          // a failed extra must not hide the books; a 401 means the saved login is no longer valid
+          requests.push(axios.get(`${API}/books/recommended`, { headers }).catch((error) => {
+            if (error.response?.status === 401) logout()
+            return { data: [] }
+          }))
           requests.push(axios.get(`${API}/user/currentlyreading`, { headers }).catch(() => ({ data: null })))
         }
 
@@ -147,7 +151,7 @@ function Home() {
       }
     }
     fetchBooks()
-  }, [user])
+  }, [user, logout])
 
   return (
     <div style={{ backgroundColor: colors.bg, minHeight: '100vh' }}>

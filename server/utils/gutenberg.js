@@ -1,9 +1,11 @@
-// Gutenberg import engine — metadata via Gutendex, text via gutenberg.org
+// Gutenberg import engine — metadata and text via gutenberg.org
 
 // Node gives each address only 250ms to connect by default; on slower links every attempt
 // times out and fetch() fails with ETIMEDOUT. Give each attempt a few seconds instead.
 require('net').setDefaultAutoSelectFamilyAttemptTimeout?.(5000)
 
+// very long books (5 MB+) can take half a minute on a slow connection
+const TEXT_TIMEOUT = 60_000
 const WORDS_PER_PAGE = 800
 const GENRES = [
   'Fiction', 'Non-Fiction', 'Philosophy', 'Science', 'History',
@@ -28,21 +30,64 @@ const GENRE_ALIASES = {
 
 // ---------- Metadata ----------
 
-const searchGutenbergBooks = async (query) => {
-  const res = await fetch(`https://gutendex.com/books?search=${encodeURIComponent(query)}`)
-  if (!res.ok) throw new Error('Gutendex unreachable')
-  const data = await res.json()
-  return (data.results || []).slice(0, 12).map(b => ({
-    id: b.id,
-    title: b.title,
-    author: b.authors?.map(a => a.name).join(', ') || 'Unknown',
-    cover: b.formats?.['image/jpeg'] || null,
-    downloads: b.download_count || 0,
-  }))
+const decodeXml = (s) => s
+  .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+  .replace(/&amp;/g, '&')
+
+// Turns Gutenberg's own RDF record into the same shape Gutendex returns
+const parseRdf = (xml, id) => {
+  const blocks = (tag, src = xml) =>
+    [...src.matchAll(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, 'g'))].map(m => m[1])
+  const text = (tag, src) => {
+    const found = blocks(tag, src)[0]
+    return found === undefined ? null : decodeXml(found).trim()
+  }
+  const title = text('dcterms:title')
+  if (!title) throw new Error('Gutenberg record has no title')
+
+  const formats = {}
+  for (const [, url, body] of xml.matchAll(/<pgterms:file rdf:about="([^"]+)">([\s\S]*?)<\/pgterms:file>/g)) {
+    const types = blocks('rdf:value', body).map(decodeXml)
+    if (types.includes('application/zip')) continue
+    for (const type of types) formats[type] ??= decodeXml(url)
+  }
+  if (xml.includes('.cover.medium')) {
+    formats['image/jpeg'] = `https://www.gutenberg.org/cache/epub/${id}/pg${id}.cover.medium.jpg`
+  }
+
+  return {
+    id,
+    // a line break in the record separates title and subtitle
+    title: title.replace(/\s*[\r\n]+\s*/, ': ').replace(/\s*[\r\n]+\s*/g, '; '),
+    authors: blocks('dcterms:creator').filter(b => b.includes('<pgterms:name>')).map(b => ({
+      name: text('pgterms:name', b),
+      birth_year: Number(text('pgterms:birthdate', b)) || null,
+      death_year: Number(text('pgterms:deathdate', b)) || null,
+    })),
+    subjects: blocks('dcterms:subject').filter(b => b.includes('terms/LCSH')).map(b => text('rdf:value', b)),
+    formats,
+  }
 }
 
+// Gutenberg's own record answers in well under a second. Gutendex can hang for minutes on
+// single-book lookups, so it is only a time-limited fallback.
 const fetchMeta = async (id) => {
-  const res = await fetch(`https://gutendex.com/books/${id}`)
+  try {
+    const res = await fetch(`https://www.gutenberg.org/cache/epub/${id}/pg${id}.rdf`, { signal: AbortSignal.timeout(10_000) })
+    if (res.status === 404) throw new Error('Book not found on Project Gutenberg')
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return parseRdf(await res.text(), id)
+  } catch (error) {
+    if (/not found/i.test(error.message)) throw error
+  }
+  let res
+  try {
+    res = await fetch(`https://gutendex.com/books/${id}`, { signal: AbortSignal.timeout(15_000) })
+  } catch {
+    throw new Error('Could not reach Project Gutenberg. Try again shortly.')
+  }
   if (res.status === 404) throw new Error('Book not found on Gutendex')
   if (!res.ok) throw new Error('Gutendex unreachable')
   const data = await res.json()
@@ -78,7 +123,7 @@ const fetchBookText = async (url) => {
   let lastError
   for (const attempt of attempts) {
     try {
-      const res = await fetch(attempt, { signal: AbortSignal.timeout(20_000) })
+      const res = await fetch(attempt, { signal: AbortSignal.timeout(attempt.startsWith('https://www.gutenberg.org/') ? TEXT_TIMEOUT : 20_000) })
       if (!res.ok) { lastError = new Error(`HTTP ${res.status}`); continue }
       const text = await res.text()
       // guard against proxy error pages served with HTTP 200
@@ -429,8 +474,13 @@ const generateCover = (title, author) => {
 // ---------- Public: full import ----------
 
 const getGutenbergBook = async (id) => {
+  // download the usual text file while the details load; fall back to the listed formats if it is missing
+  const direct = fetch(`https://www.gutenberg.org/cache/epub/${id}/pg${id}.txt`, { signal: AbortSignal.timeout(TEXT_TIMEOUT) })
+    .then(async res => (res.ok ? res.text() : null))
+    .then(text => (text?.length >= 10_000 ? text : null))
+    .catch(() => null)
   const meta = await fetchMeta(id)
-  const raw = await fetchText(meta)
+  const raw = await direct || await fetchText(meta)
   const pages = buildPages(cleanText(raw))
   if (!pages.length) throw new Error('No readable content found in this book')
 
@@ -460,8 +510,8 @@ const getGutenbergBook = async (id) => {
 }
 
 module.exports = {
-  searchGutenbergBooks,
   generateCover,
+  formatAuthors,
   getGutenbergBook,
   // shared internals (reused by on-demand page fetching)
   fetchMeta,
