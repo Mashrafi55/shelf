@@ -16,6 +16,8 @@ const login = z.object({
   password: z.string().min(1, 'Password is required').max(200),
 })
 
+const googleLogin = z.object({ credential: z.string().min(1).max(5000) })
+
 const tokenOnly = z.object({ token: z.string().regex(/^[a-f\d]{64}$/i, 'Invalid or expired link') })
 const forgotPassword = z.object({ email: z.string().trim().toLowerCase().max(254) })
 const resetPassword = tokenOnly.extend({
@@ -84,4 +86,4 @@ const bookFields = z.object({
 const addBook = bookFields
 const editBook = bookFields.partial()
 
-module.exports = { changePassword, tokenOnly, forgotPassword, resetPassword, register, login, review, bookmark, libraryStatus, progress, profile, genres, addBook, editBook }
+module.exports = { googleLogin, changePassword, tokenOnly, forgotPassword, resetPassword, register, login, review, bookmark, libraryStatus, progress, profile, genres, addBook, editBook }

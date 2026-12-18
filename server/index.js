@@ -32,6 +32,8 @@ app.use('/api', apiLimiter)
 app.use('/api/auth', authLimiter)
 
 // Routes
+// settings the website needs before anyone logs in
+app.get('/api/config', (req, res) => res.json({ googleClientId: process.env.GOOGLE_CLIENT_ID || null }))
 app.use('/api/auth', require('./routes/auth'))
 app.use('/api/books', require('./routes/books'))
 app.use('/api/user', require('./routes/user'))

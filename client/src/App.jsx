@@ -21,6 +21,14 @@ import VerifyEmail from './pages/VerifyEmail'
 
 function App() {
   const token = useAuthStore(s => s.user?.token)
+  const refresh = useAuthStore(s => s.refresh)
+  useEffect(() => {
+    refresh()
+    // coming back from the mailbox app or another tab
+    const onVisible = () => { if (document.visibilityState === 'visible') refresh() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [refresh])
   const loadFavourites = useFavouritesStore(s => s.load)
   const clearFavourites = useFavouritesStore(s => s.clear)
   useEffect(() => { if (token) loadFavourites(token); else clearFavourites() }, [token, loadFavourites, clearFavourites])
@@ -34,7 +42,7 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/browse" element={<Browse />} />
           <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Login />} />
+          <Route path="/register" element={<Login key="register" />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/verify-email" element={<VerifyEmail />} />

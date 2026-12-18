@@ -4,47 +4,56 @@ import { Eye, EyeOff } from 'lucide-react'
 import axios from 'axios'
 import toast from 'react-hot-toast'
 import { useTheme } from '../context/ThemeContext'
+import GoogleButton from '../components/GoogleButton'
 import useAuthStore from '../store/authStore'
 import { API, ACCENT, ACCENT_DARK, COLORS } from '../constants'
 
 function Login() {
   const { darkMode } = useTheme()
   const { setUser } = useAuthStore()
-  const [tab, setTab] = useState('login')
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [tab, setTab] = useState(location.pathname === '/register' ? 'register' : 'login')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [form, setForm] = useState({ name: '', email: '', password: '' })
-  const navigate = useNavigate()
-  const location = useLocation()
 
   const colors = COLORS[darkMode ? 'dark' : 'light']
   const accent = darkMode ? ACCENT_DARK : ACCENT
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value })
 
-  const handleSubmit = async () => {
+  const finish = (data, isNew) => {
+    const { emailSent, emailMessage, ...account } = data
+    setUser(account)
+    toast.success(isNew ? 'Account created!' : 'Welcome back!')
+    if (isNew && emailMessage) toast(emailMessage, { duration: 8000, icon: emailSent ? '✉️' : '⚠️' })
+
+    if (isNew && !account.onboardingComplete) {
+      navigate('/onboarding')
+    } else {
+      // go back to the page they were trying to reach; admins land on the admin panel
+      navigate(location.state?.from || (account.role === 'admin' ? '/admin' : '/'), { replace: true })
+    }
+  }
+
+  const send = async (url, payload, isNew) => {
     setLoading(true)
     try {
-      const url = tab === 'login' ? '/auth/login' : '/auth/register'
-      const payload = tab === 'login'
-        ? { email: form.email, password: form.password }
-        : { name: form.name, email: form.email, password: form.password }
-
-      const { data } = await axios.post(`${API}${url}`, payload, { withCredentials: true })
-      setUser(data)
-      toast.success(tab === 'login' ? 'Welcome back!' : 'Account created!')
-
-      if (tab === 'register' && !data.onboardingComplete) {
-        navigate('/onboarding')
-      } else {
-        // go back to the page they were trying to reach; admins land on the admin panel
-        navigate(location.state?.from || (data.role === 'admin' ? '/admin' : '/'), { replace: true })
-      }
+      const { data, status } = await axios.post(`${API}${url}`, payload, { withCredentials: true })
+      finish(data, isNew ?? status === 201)
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Something went wrong')
+      toast.error(error.response?.data?.message || 'Something went wrong', { duration: 5000 })
     } finally {
       setLoading(false)
     }
+  }
+
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    const { name, email, password } = form
+    if (tab === 'login') send('/auth/login', { email, password }, false)
+    else send('/auth/register', { name, email, password }, true)
   }
 
   return (
@@ -53,7 +62,7 @@ function Login() {
       display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px',
     }}>
       <div style={{
-        backgroundColor: colors.card, borderRadius: '16px', padding: '48px',
+        backgroundColor: colors.card, borderRadius: '16px', padding: 'clamp(24px, 6vw, 48px)',
         width: '100%', maxWidth: '440px', boxShadow: '0 40px 80px rgba(0,0,0,0.08)',
       }}>
         <div style={{ textAlign: 'center', marginBottom: '40px' }}>
@@ -81,14 +90,21 @@ function Login() {
           ))}
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        <GoogleButton onCredential={credential => send('/auth/google', { credential })}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: '24px 0', fontFamily: 'Manrope, sans-serif', fontSize: '12px', color: colors.muted }}>
+            <span style={{ flex: 1, height: '1px', backgroundColor: colors.border }} />or use your email
+            <span style={{ flex: 1, height: '1px', backgroundColor: colors.border }} />
+          </div>
+        </GoogleButton>
+
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           {tab === 'register' && (
             <div>
-              <label style={{
+              <label htmlFor="name" style={{
                 fontFamily: 'Manrope, sans-serif', fontSize: '12px', textTransform: 'uppercase',
                 letterSpacing: '0.05em', color: colors.muted, display: 'block', marginBottom: '8px',
               }}>Name</label>
-              <input name="name" value={form.name} onChange={handleChange} placeholder="Your name"
+              <input id="name" name="name" required maxLength={60} autoComplete="name" value={form.name} onChange={handleChange} placeholder="Your name"
                 style={{
                   width: '100%', background: 'none', border: 'none',
                   borderBottom: `1px solid ${colors.border}`, padding: '8px 0',
@@ -98,11 +114,11 @@ function Login() {
           )}
 
           <div>
-            <label style={{
+            <label htmlFor="email" style={{
               fontFamily: 'Manrope, sans-serif', fontSize: '12px', textTransform: 'uppercase',
               letterSpacing: '0.05em', color: colors.muted, display: 'block', marginBottom: '8px',
             }}>Email</label>
-            <input name="email" type="email" value={form.email} onChange={handleChange}
+            <input id="email" name="email" type="email" required autoComplete="email" value={form.email} onChange={handleChange}
               placeholder="your@email.com" style={{
                 width: '100%', background: 'none', border: 'none',
                 borderBottom: `1px solid ${colors.border}`, padding: '8px 0',
@@ -111,19 +127,20 @@ function Login() {
           </div>
 
           <div style={{ position: 'relative' }}>
-            <label style={{
+            <label htmlFor="password" style={{
               fontFamily: 'Manrope, sans-serif', fontSize: '12px', textTransform: 'uppercase',
               letterSpacing: '0.05em', color: colors.muted, display: 'block', marginBottom: '8px',
             }}>Password</label>
-            <input name="password" type={showPassword ? 'text' : 'password'}
-              value={form.password} onChange={handleChange} placeholder="••••••••"
+            <input id="password" name="password" required minLength={tab === 'register' ? 8 : 1}
+              autoComplete={tab === 'register' ? 'new-password' : 'current-password'} type={showPassword ? 'text' : 'password'}
+              value={form.password} onChange={handleChange} placeholder={tab === 'register' ? 'At least 8 characters' : '••••••••'}
               style={{
                 width: '100%', background: 'none', border: 'none',
                 borderBottom: `1px solid ${colors.border}`, padding: '8px 0',
                 fontFamily: 'Manrope, sans-serif', fontSize: '16px', color: colors.text,
                 outline: 'none', paddingRight: '32px',
               }} />
-            <button onClick={() => setShowPassword(!showPassword)} style={{
+            <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(!showPassword)} style={{
               position: 'absolute', right: 0, bottom: '8px', background: 'none',
               border: 'none', cursor: 'pointer', color: colors.muted,
             }}>
@@ -138,7 +155,7 @@ function Login() {
             }}>Forgot password?</Link>
           )}
 
-          <button onClick={handleSubmit} disabled={loading} style={{
+          <button type="submit" disabled={loading} style={{
             width: '100%', backgroundColor: accent, color: colors.bg, border: 'none',
             borderRadius: '999px', padding: '14px', fontFamily: 'Manrope, sans-serif',
             fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.08em',
@@ -147,7 +164,7 @@ function Login() {
           }}>
             {loading ? 'Please wait...' : tab === 'login' ? 'Sign In' : 'Create Account'}
           </button>
-        </div>
+        </form>
       </div>
     </div>
   )

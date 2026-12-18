@@ -8,8 +8,8 @@ const SavedBook = require('../models/SavedBook')
 // @GET /api/user/profile
 const getProfile = async (req, res) => {
   try {
-    const user = await User.findById(req.user._id).select('-password')
-    res.json(user)
+    const { password, ...user } = (await User.findById(req.user._id)).toObject()
+    res.json({ ...user, hasPassword: !!password, googleConnected: !!user.googleId })
   } catch (error) {
     res.status(500).json({ message: error.message })
   }

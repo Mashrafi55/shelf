@@ -4,7 +4,10 @@ const bcrypt = require('bcryptjs')
 const userSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   email: { type: String, required: true, unique: true, lowercase: true },
-  password: { type: String, required: true },
+  // accounts made with Google have no password until the user adds one
+  password: { type: String, required: function () { return !this.googleId } },
+  googleId: { type: String, unique: true, sparse: true },
+  tokenVersion: { type: Number, default: 0 }, // raise it to sign out every device
   role: { type: String, enum: ['user', 'admin'], default: 'user' },
   readingMode: { type: String, enum: ['auto', 'light', 'dark'], default: 'auto' },
   genres: [{ type: String }],
@@ -16,6 +19,8 @@ const userSchema = new mongoose.Schema({
   }],
   onboardingComplete: { type: Boolean, default: false },
   emailVerified: { type: Boolean, default: false },
+  pendingEmail: { type: String, lowercase: true }, // new address, waiting to be confirmed
+  emailVerifySentAt: { type: Date },
   emailVerifyToken: { type: String, select: false },
   emailVerifyExpires: { type: Date, select: false },
   passwordResetToken: { type: String, select: false },
@@ -23,12 +28,12 @@ const userSchema = new mongoose.Schema({
 }, { timestamps: true })
 
 userSchema.pre('save', async function() {
-  if (!this.isModified('password')) return
+  if (!this.isModified('password') || !this.password) return
   this.password = await bcrypt.hash(this.password, 12)
 })
 
 userSchema.methods.matchPassword = async function(enteredPassword) {
-  return await bcrypt.compare(enteredPassword, this.password)
+  return !!this.password && await bcrypt.compare(enteredPassword, this.password)
 }
 
 module.exports = mongoose.model('User', userSchema)

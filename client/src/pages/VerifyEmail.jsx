@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import axios from 'axios'
 import AuthCard from '../components/AuthCard'
@@ -10,16 +10,18 @@ function VerifyEmail() {
   const { accent, text } = useAuthStyles()
   const [params] = useSearchParams()
   const token = params.get('token') || ''
-  const { user, setUser } = useAuthStore()
+  const { user, refresh } = useAuthStore()
+  const started = useRef(false) // a link works once, so never send it twice
   const [status, setStatus] = useState(token ? 'working' : 'error')
   const [message, setMessage] = useState(token ? '' : 'This link is incomplete.')
 
   useEffect(() => {
-    if (!token) return
+    if (!token || started.current) return
+    started.current = true
     axios.post(`${API}/auth/verify-email`, { token })
       .then(() => {
         setStatus('done')
-        if (user) setUser({ ...user, emailVerified: true })
+        refresh()
       })
       .catch(error => {
         setStatus('error')
@@ -30,10 +32,10 @@ function VerifyEmail() {
   }, [token])
 
   return (
-    <AuthCard title="Email verification">
-      {status === 'working' && <p style={text}>Verifying your email...</p>}
+    <AuthCard title="Confirm your email">
+      {status === 'working' && <p style={text}>Confirming your email...</p>}
       {status === 'done' && (
-        <p style={text}>Your email is verified. <Link to="/" style={{ color: accent }}>Continue to Shelf</Link></p>
+        <p style={text}>Your email is confirmed. <Link to="/" style={{ color: accent }}>Continue to Shelf</Link></p>
       )}
       {status === 'error' && (
         <p style={text}>{message} {user

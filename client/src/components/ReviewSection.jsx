@@ -5,6 +5,7 @@ import axios from 'axios'
 import toast from 'react-hot-toast'
 import { useTheme } from '../context/ThemeContext'
 import useAuthStore from '../store/authStore'
+import useResendVerification from '../hooks/useResendVerification'
 import { API, ACCENT, ACCENT_DARK, COLORS } from '../constants'
 
 const font = 'Manrope, sans-serif'
@@ -35,7 +36,9 @@ function ReviewSection({ bookId, reviews, onChange }) {
   const [busy, setBusy] = useState(false)
 
   const headers = { Authorization: `Bearer ${user?.token}` }
-  const showForm = user && (!mine || editing)
+  const { resend, sending } = useResendVerification()
+  const unconfirmed = user?.emailVerified === false
+  const showForm = user && !unconfirmed && (!mine || editing)
 
   const run = async (request, success) => {
     setBusy(true)
@@ -99,6 +102,13 @@ function ReviewSection({ bookId, reviews, onChange }) {
         </p>
       )}
 
+      {unconfirmed && (
+        <p style={{ fontFamily: font, fontSize: '14px', color: colors.muted, marginBottom: '32px' }}>
+          Confirm your email to write a review.{' '}
+          <button onClick={resend} disabled={sending} style={{ ...linkButton, fontSize: '14px' }}>{sending ? 'Sending...' : 'Resend link'}</button>
+        </p>
+      )}
+
       {showForm && (
         <div style={{
           backgroundColor: colors.card, borderRadius: '12px', padding: '24px',
@@ -152,7 +162,7 @@ function ReviewSection({ bookId, reviews, onChange }) {
                 </div>
                 <div style={{ display: 'flex', gap: '12px' }}>
                   {isMine && <>
-                    <button onClick={startEdit} style={linkButton}>Edit</button>
+                    {!unconfirmed && <button onClick={startEdit} style={linkButton}>Edit</button>}
                     <button onClick={removeMine} style={linkButton}>Delete</button>
                   </>}
                   {!isMine && user?.role === 'admin' && (
