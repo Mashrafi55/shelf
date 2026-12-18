@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Navigate } from 'react-router-dom'
 import useAuthStore from './store/authStore'
 import useFavouritesStore from './store/favouritesStore'
 import Navbar from './components/Navbar'
@@ -12,7 +12,7 @@ import Onboarding from './pages/Onboarding'
 import Dashboard from './pages/Dashboard'
 import Admin from './pages/Admin'
 import Browse from './pages/Browse'
-import Profile from './pages/Profile'
+import Settings from './pages/Settings'
 import RequireAuth from './components/RequireAuth'
 import VerifyBanner from './components/VerifyBanner'
 import ForgotPassword from './pages/ForgotPassword'
@@ -28,7 +28,7 @@ function App() {
     const onVisible = () => { if (document.visibilityState === 'visible') refresh() }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [refresh])
+  }, [refresh, token])
   const loadFavourites = useFavouritesStore(s => s.load)
   const clearFavourites = useFavouritesStore(s => s.clear)
   useEffect(() => { if (token) loadFavourites(token); else clearFavourites() }, [token, loadFavourites, clearFavourites])
@@ -49,7 +49,8 @@ function App() {
           <Route path="/book/:id" element={<BookDetail />} />
           <Route path="/read/:id" element={<Reader />} />
           <Route path="/onboarding" element={<RequireAuth><Onboarding /></RequireAuth>} />
-          <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/profile" element={<Navigate to="/settings" replace />} />
           <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
           <Route path="/admin" element={<RequireAuth role="admin"><Admin /></RequireAuth>} />
         </Routes>

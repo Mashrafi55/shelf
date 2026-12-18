@@ -2,7 +2,6 @@ const express = require('express')
 const router = express.Router()
 const {
   getProfile,
-  changePassword,
   updateProfile,
   updateGenres,
   getLibrary,
@@ -16,6 +15,9 @@ const {
   updateProgress,
   getCurrentlyReading
 } = require('../controllers/userController')
+const {
+  changePassword, changeEmail, cancelEmailChange, connectGoogle, disconnectGoogle, logoutOthers, exportData, deleteAccount
+} = require('../controllers/accountController')
 const { protect } = require('../middleware/auth')
 const { validate, validateIds } = require('../middleware/validate')
 const { authLimiter: authWriteLimit } = require('../middleware/rateLimiters')
@@ -24,6 +26,13 @@ const schemas = require('../validators/schemas')
 router.get('/profile', protect, getProfile)
 router.put('/profile', protect, validate(schemas.profile), updateProfile)
 router.put('/password', authWriteLimit, protect, validate(schemas.changePassword), changePassword)
+router.put('/email', authWriteLimit, protect, validate(schemas.changeEmail), changeEmail)
+router.delete('/email', protect, cancelEmailChange)
+router.post('/google', authWriteLimit, protect, validate(schemas.googleLogin), connectGoogle)
+router.delete('/google', protect, disconnectGoogle)
+router.post('/logout-others', protect, logoutOthers)
+router.get('/export', protect, exportData)
+router.post('/delete-account', authWriteLimit, protect, validate(schemas.identity), deleteAccount)
 router.put('/genres', protect, validate(schemas.genres), updateGenres)
 router.get('/library', protect, getLibrary)
 router.post('/library/:bookId', validateIds('bookId'), protect, validate(schemas.libraryStatus), addToLibrary)

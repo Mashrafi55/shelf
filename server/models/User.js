@@ -9,7 +9,14 @@ const userSchema = new mongoose.Schema({
   googleId: { type: String, unique: true, sparse: true },
   tokenVersion: { type: Number, default: 0 }, // raise it to sign out every device
   role: { type: String, enum: ['user', 'admin'], default: 'user' },
-  readingMode: { type: String, enum: ['auto', 'light', 'dark'], default: 'auto' },
+  // appearance and reading options; empty until the user changes one
+  preferences: {
+    theme: { type: String, enum: ['auto', 'light', 'dark'] },
+    fontSize: Number,
+    font: { type: String, enum: ['newsreader', 'manrope', 'georgia'] },
+    lineHeight: Number,
+    pageWidth: { type: String, enum: ['narrow', 'normal', 'wide'] },
+  },
   genres: [{ type: String }],
   favourites: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Book' }],
   readingProgress: [{

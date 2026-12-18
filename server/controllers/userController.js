@@ -19,31 +19,14 @@ const getProfile = async (req, res) => {
 // @PUT /api/user/profile
 const updateProfile = async (req, res) => {
   try {
-    const { name, readingMode } = req.body
+    const { name, preferences } = req.body
     const user = await User.findById(req.user._id)
     if (name) user.name = name
-    if (readingMode) user.readingMode = readingMode
+    if (preferences) user.preferences = { ...user.toObject().preferences, ...preferences }
     await user.save()
-    const { password, ...safeUser } = user.toObject()
-    res.json({ message: 'Profile updated', user: safeUser })
+    res.json({ message: 'Profile updated' })
   } catch (error) {
     res.status(500).json({ message: error.message })
-  }
-}
-
-// @PUT /api/user/password - Change password (requires the current one)
-const changePassword = async (req, res) => {
-  try {
-    const { currentPassword, newPassword } = req.body
-    const user = await User.findById(req.user._id)
-    if (!(await user.matchPassword(currentPassword))) {
-      return res.status(400).json({ message: 'Current password is incorrect' })
-    }
-    user.password = newPassword
-    await user.save()
-    res.json({ message: 'Password updated' })
-  } catch (error) {
-    res.status(500).json({ message: 'Something went wrong' })
   }
 }
 
@@ -245,7 +228,6 @@ const getCurrentlyReading = async (req, res) => {
 
 module.exports = {
   getProfile,
-  changePassword,
   updateProfile,
   updateGenres,
   getLibrary,

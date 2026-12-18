@@ -6,6 +6,8 @@ const readSaved = () => {
   try { return JSON.parse(localStorage.getItem('user') || 'null') } catch { return null }
 }
 
+const listeners = new Set()
+
 const useAuthStore = create((set, get) => ({
   user: readSaved(),
 
@@ -21,19 +23,29 @@ const useAuthStore = create((set, get) => ({
     axios.post(`${API}/auth/logout`, {}, { withCredentials: true }).catch(() => {})
   },
 
-  // pick up changes made elsewhere: email confirmed, name changed, signed out on all devices
+  // calls listener(profile) whenever the account is loaded from the server; returns an unsubscribe function
+  onProfile: (listener) => {
+    listeners.add(listener)
+    return () => { listeners.delete(listener) }
+  },
+
+  // pick up changes made elsewhere: email confirmed, name changed, signed out on all devices.
+  // Returns whether the account could be loaded.
   refresh: async () => {
     const before = get().user
-    if (!before) return
+    if (!before) return false
     try {
       const { data } = await axios.get(`${API}/user/profile`, { headers: { Authorization: `Bearer ${before.token}` } })
       const now = get().user
-      if (now?.token !== before.token) return // logged out or switched account meanwhile
+      if (now?.token !== before.token) return false // logged out or switched account meanwhile
       const next = { ...now }
       for (const key of ['name', 'email', 'role', 'onboardingComplete', 'emailVerified']) next[key] = data[key]
       if (JSON.stringify(next) !== JSON.stringify(now)) get().setUser(next)
+      listeners.forEach(listener => listener(data))
+      return true
     } catch (error) {
       if (error.response?.status === 401 && get().user?.token === before.token) get().logout()
+      return false
     }
   },
 }))

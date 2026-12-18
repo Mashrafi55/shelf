@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Sun, Moon, User, LogOut, Menu, X } from 'lucide-react'
+import { Sun, Moon, User, LogOut, Menu, X, Settings } from 'lucide-react'
 import { useTheme } from '../context/ThemeContext'
 import useAuthStore from '../store/authStore'
 import { ACCENT, ACCENT_DARK, COLORS } from '../constants'
@@ -65,7 +65,7 @@ function Navbar() {
                 }}>
                   <User size={15} /> {user.name?.split(' ')[0]}
                 </Link>
-                <button onClick={handleLogout} style={{
+                <button onClick={handleLogout} aria-label="Log out" style={{
                   background: 'none', border: 'none', cursor: 'pointer',
                   color: colors.muted, display: 'flex', alignItems: 'center',
                 }}>
@@ -89,7 +89,10 @@ function Navbar() {
               </>
             )}
 
-            <button onClick={toggleDarkMode} style={{
+            <Link to="/settings" aria-label="Settings" style={{ color: colors.text, display: 'flex', alignItems: 'center', padding: '4px' }}>
+              <Settings size={18} />
+            </Link>
+            <button onClick={toggleDarkMode} aria-label="Toggle dark mode" style={{
               background: 'none', border: 'none', cursor: 'pointer',
               color: colors.text, display: 'flex', alignItems: 'center', padding: '4px',
             }}>
@@ -128,6 +131,11 @@ function Navbar() {
             textTransform: 'uppercase', letterSpacing: '0.05em', padding: '12px 0',
             color: colors.text, textDecoration: 'none', fontWeight: '600',
           }}>Browse</Link>
+          <Link to="/settings" onClick={() => setMenuOpen(false)} style={{
+            fontFamily: 'Manrope, sans-serif', fontSize: '14px',
+            textTransform: 'uppercase', letterSpacing: '0.05em', padding: '12px 0',
+            color: colors.text, textDecoration: 'none', fontWeight: '600',
+          }}>Settings</Link>
 
           {user ? (
             <>

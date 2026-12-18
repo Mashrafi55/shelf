@@ -53,7 +53,6 @@ export default function Footer() {
             {user ? (
               <>
                 <Link to="/dashboard" style={link}>My library</Link>
-                <Link to="/profile" style={link}>Settings</Link>
               </>
             ) : (
               <>
@@ -61,6 +60,7 @@ export default function Footer() {
                 <Link to="/register" style={link}>Create account</Link>
               </>
             )}
+            <Link to="/settings" style={link}>Settings</Link>
           </div>
         </div>
       </div>

@@ -5,6 +5,7 @@ import axios from 'axios'
 import toast from 'react-hot-toast'
 import { useTheme } from '../context/ThemeContext'
 import useAuthStore from '../store/authStore'
+import usePreferences, { FONTS, FONT_SIZE, PAGE_WIDTHS } from '../store/preferencesStore'
 import { API, ACCENT, ACCENT_DARK, COLORS } from '../constants'
 import useWindowSize from '../hooks/useWindowSize'
 import ChapterPanel from '../components/ChapterPanel'
@@ -21,7 +22,8 @@ function Reader() {
   const [chapters, setChapters] = useState([])
   const [showContents, setShowContents] = useState(false)
   const { isMobile } = useWindowSize()
-  const [fontSize, setFontSize] = useState(18)
+  const { preferences: { fontSize, font, lineHeight, pageWidth }, update } = usePreferences()
+  const changeFontSize = (by) => update({ fontSize: Math.min(FONT_SIZE.max, Math.max(FONT_SIZE.min, fontSize + by)) })
   const [loading, setLoading] = useState(true)
   const [pageData, setPageData] = useState(null)
   const [totalPages, setTotalPages] = useState(0)
@@ -206,7 +208,7 @@ function Reader() {
         />
       )}
 
-      <main onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} style={{ flex: 1, maxWidth: '680px', margin: '0 auto', padding: isMobile ? '84px 20px calc(110px + env(safe-area-inset-bottom))' : '100px 24px calc(120px + env(safe-area-inset-bottom))', width: '100%' }}>
+      <main onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} style={{ flex: 1, maxWidth: `${PAGE_WIDTHS[pageWidth].pixels}px`, margin: '0 auto', padding: isMobile ? '84px 20px calc(110px + env(safe-area-inset-bottom))' : '100px 24px calc(120px + env(safe-area-inset-bottom))', width: '100%' }}>
         {isLocked ? (
           <div style={{ textAlign: 'center', padding: '80px 24px' }}>
             <BookOpen size={48} color={colors.muted} style={{ marginBottom: '24px' }} />
@@ -242,13 +244,13 @@ function Reader() {
                 )}
                 {pageData.chapterTitle && (
                   <h2 style={{
-                    fontFamily: 'Newsreader, serif', fontSize: `${fontSize + 8}px`,
+                    fontFamily: FONTS[font].family, fontSize: `${fontSize + 8}px`,
                     color: colors.text, fontWeight: '400', margin: 0,
                   }}>{pageData.chapterTitle}</h2>
                 )}
               </div>
             )}
-            <div style={{ fontFamily: 'Newsreader, serif', fontSize: `${fontSize}px`, color: colors.text, lineHeight: '1.9', textAlign: isMobile ? 'left' : 'justify' }}>
+            <div data-testid="page-text" style={{ fontFamily: FONTS[font].family, fontSize: `${fontSize}px`, color: colors.text, lineHeight, textAlign: isMobile ? 'left' : 'justify' }}>
               {(pageData?.content || '').split(/\n\n+/).filter(Boolean).map((para, i) => (
                 <p key={i} style={{ margin: '0 0 1.1em', textIndent: i === 0 && !pageData?.chapterTitle ? 0 : '1.5em' }}>
                   {para.replace(/_/g, '')}
@@ -297,11 +299,11 @@ function Reader() {
             opacity: currentPage === 0 ? 0.3 : 1,
           }}><ArrowLeft size={18} /></button>
         )}
-        <button onClick={() => setFontSize(s => Math.max(14, s - 2))} style={{
+        <button onClick={() => changeFontSize(-FONT_SIZE.step)} style={{
           background: 'none', border: 'none', cursor: 'pointer', color: colors.muted,
           fontFamily: 'Newsreader, serif', fontSize: '16px', minWidth: isMobile ? '40px' : 'auto', height: isMobile ? '44px' : 'auto',
         }}>A-</button>
-        <button onClick={() => setFontSize(s => Math.min(28, s + 2))} style={{
+        <button onClick={() => changeFontSize(FONT_SIZE.step)} style={{
           background: 'none', border: 'none', cursor: 'pointer', color: colors.muted,
           fontFamily: 'Newsreader, serif', fontSize: '22px', minWidth: isMobile ? '40px' : 'auto', height: isMobile ? '44px' : 'auto',
         }}>A+</button>

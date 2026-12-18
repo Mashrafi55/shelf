@@ -46,11 +46,25 @@ const progress = z.object({
 
 const profile = z.object({
   name: text(60).min(1).optional(),
-  readingMode: z.enum(['auto', 'light', 'dark']).optional(),
+  preferences: z.object({
+    theme: z.enum(['auto', 'light', 'dark']),
+    fontSize: z.number().int().min(14).max(28),
+    font: z.enum(['newsreader', 'manrope', 'georgia']),
+    lineHeight: z.number().min(1.4).max(2.4),
+    pageWidth: z.enum(['narrow', 'normal', 'wide']),
+  }).partial().optional(),
 })
 
-const changePassword = z.object({
-  currentPassword: z.string().min(1, 'Current password is required').max(200),
+// the password, or a fresh Google login, shown again before a sensitive change
+const identity = z.object({
+  currentPassword: z.string().max(200).optional(),
+  credential: z.string().max(5000).optional(),
+})
+const changeEmail = identity.extend({
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email('Invalid email')),
+})
+
+const changePassword = identity.extend({
   newPassword: z.string().min(8, 'Password must be at least 8 characters').max(72, 'Password is too long'),
 })
 
@@ -86,4 +100,4 @@ const bookFields = z.object({
 const addBook = bookFields
 const editBook = bookFields.partial()
 
-module.exports = { googleLogin, changePassword, tokenOnly, forgotPassword, resetPassword, register, login, review, bookmark, libraryStatus, progress, profile, genres, addBook, editBook }
+module.exports = { googleLogin, identity, changeEmail, changePassword, tokenOnly, forgotPassword, resetPassword, register, login, review, bookmark, libraryStatus, progress, profile, genres, addBook, editBook }

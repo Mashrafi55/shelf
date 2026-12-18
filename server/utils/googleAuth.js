@@ -6,11 +6,12 @@ const client = new OAuth2Client()
 // Throws if it was not issued by Google for this website.
 const verifyGoogleToken = async (credential) => {
   const ticket = await client.verifyIdToken({ idToken: credential, audience: process.env.GOOGLE_CLIENT_ID })
-  const { sub, email, email_verified: verified, name, hd } = ticket.getPayload()
+  const { sub, email, email_verified: verified, name, hd, iat } = ticket.getPayload()
   if (!sub || !email || !verified) throw new Error('Google account has no confirmed email')
   const address = email.toLowerCase()
   return {
     googleId: sub,
+    issuedAt: iat * 1000,
     email: address,
     name: (name || address.split('@')[0]).slice(0, 60),
     // Google runs these mailboxes itself, so it knows who owns them today. For any other address
