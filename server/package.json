@@ -11,7 +11,8 @@
     "warm": "node scripts/warmCache.js",
     "create-admin": "node scripts/createAdmin.js",
     "update-genres": "node scripts/updateGenres.js",
-    "update-popularity": "node scripts/updatePopularity.js"
+    "update-popularity": "node scripts/updatePopularity.js",
+    "setup-email": "node scripts/setupEmail.js"
   },
   "keywords": [],
   "author": "",

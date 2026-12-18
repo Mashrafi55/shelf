@@ -58,6 +58,7 @@ Other devices need an https address.
 | `npm run create-admin` | Create (or promote) an admin: `ADMIN_EMAIL=you@x.com ADMIN_PASSWORD='...' npm run create-admin`. |
 | `npm run update-genres` | Pick the genre of every Gutenberg book again (replaces genres chosen by hand). Add `-- --dry` to preview. |
 | `npm run update-popularity` | Refresh Gutenberg download counts and recalculate the Popular and Top rated order. |
+| `npm run setup-email` | Asks for a Gmail address and app password, tests them, and saves them in `.env`. |
 | `npm run export` | Dump users and books to `server/backups/<timestamp>.json`. |
 
 ## Environment variables
