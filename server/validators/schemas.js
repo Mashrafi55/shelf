@@ -24,6 +24,11 @@ const resetPassword = tokenOnly.extend({
   password: z.string().min(8, 'Password must be at least 8 characters').max(72, 'Password is too long'),
 })
 
+const comment = z.object({
+  text: text(1000).min(1, 'Write something first'),
+  parent: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid comment').optional(),
+})
+
 const review = z.object({
   rating: z.coerce.number().int().min(1).max(5),
   comment: text(2000).optional(),
@@ -100,4 +105,4 @@ const bookFields = z.object({
 const addBook = bookFields
 const editBook = bookFields.partial()
 
-module.exports = { googleLogin, identity, changeEmail, changePassword, tokenOnly, forgotPassword, resetPassword, register, login, review, bookmark, libraryStatus, progress, profile, genres, addBook, editBook }
+module.exports = { googleLogin, identity, changeEmail, changePassword, tokenOnly, forgotPassword, resetPassword, register, login, comment, review, bookmark, libraryStatus, progress, profile, genres, addBook, editBook }

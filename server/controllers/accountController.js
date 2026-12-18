@@ -1,6 +1,7 @@
 // Settings that affect the account itself: email, password, Google, sessions, data
 const User = require('../models/User')
 const Review = require('../models/Review')
+const Comment = require('../models/Comment')
 const Favourite = require('../models/Favourite')
 const SavedBook = require('../models/SavedBook')
 const Bookmark = require('../models/Bookmark')
@@ -9,6 +10,7 @@ const { cookieOptions } = require('../utils/cookieOptions')
 const { startSession } = require('../utils/session')
 const { sendVerification, secondsToWait } = require('../utils/verification')
 const { verifyGoogleToken } = require('../utils/googleAuth')
+const { removeComments } = require('../utils/comments')
 const { recalcBookRating } = require('../utils/ratings')
 
 const fail = (status, message) => Object.assign(new Error(message), { status })
@@ -109,8 +111,8 @@ const logoutOthers = handle(async (req, res, user) => {
 // @GET /api/user/export - Everything Shelf stores about this person
 const exportData = handle(async (req, res, user) => {
   const mine = { user: user._id }
-  const [reviews, favourites, library, bookmarks, purchases] = await Promise.all(
-    [Review, Favourite, SavedBook, Bookmark, Purchase].map(Model =>
+  const [reviews, comments, favourites, library, bookmarks, purchases] = await Promise.all(
+    [Review, Comment, Favourite, SavedBook, Bookmark, Purchase].map(Model =>
       Model.find(mine).select('-user -__v').populate('book', 'title author').lean()))
   await user.populate('readingProgress.book', 'title author')
   const { name, email, emailVerified, role, genres, preferences, readingProgress, createdAt } = user.toObject()
@@ -118,7 +120,7 @@ const exportData = handle(async (req, res, user) => {
   res.json({
     exportedAt: new Date(),
     account: { name, email, emailVerified, role, genres, preferences, googleConnected: !!user.googleId, createdAt },
-    readingProgress, library, favourites, bookmarks, reviews, purchases,
+    readingProgress, library, favourites, bookmarks, reviews, comments, purchases,
   })
 })
 
@@ -134,6 +136,7 @@ const deleteAccount = handle(async (req, res, user) => {
   for (const ids of await Promise.all(models.map(Model => Model.distinct('book', mine)))) ids.forEach(id => touched.add(String(id)))
 
   await Promise.all(models.map(Model => Model.deleteMany(mine)))
+  await removeComments(mine)
   await User.deleteOne({ _id: user._id })
   res.clearCookie('token', cookieOptions)
   res.json({ message: 'Your account was deleted' })

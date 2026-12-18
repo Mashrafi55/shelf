@@ -37,4 +37,7 @@ const requireVerified = (req, res, next) => {
   res.status(403).json({ message: 'Please confirm your email first', code: 'EMAIL_NOT_VERIFIED' })
 }
 
-module.exports = { protect, optionalProtect, requireVerified }
+// use after protect. While the server cannot send confirmation emails nobody could confirm, so signing in is enough.
+const requireVerifiedIfPossible = (req, res, next) => (process.env.SMTP_HOST ? requireVerified(req, res, next) : next())
+
+module.exports = { protect, optionalProtect, requireVerified, requireVerifiedIfPossible }

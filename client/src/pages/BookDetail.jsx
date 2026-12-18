@@ -7,6 +7,7 @@ import { useTheme } from '../context/ThemeContext'
 import useAuthStore from '../store/authStore'
 import { API, ACCENT, ACCENT_DARK, COLORS, coverSrc } from '../constants'
 import useWindowSize from '../hooks/useWindowSize'
+import CommentSection from '../components/CommentSection'
 import ReviewSection from '../components/ReviewSection'
 import SaveOfflineButton from '../components/SaveOfflineButton'
 import { isNetworkError } from '../utils/offlineBooks'
@@ -367,6 +368,7 @@ function BookDetail() {
         </div>
 
         <ReviewSection bookId={id} reviews={reviews} onChange={() => setReloadKey(k => k + 1)} />
+        <CommentSection key={id} bookId={id} />
       </div>
     </div>
   )

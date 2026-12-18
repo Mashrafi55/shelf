@@ -8,6 +8,7 @@ and cached on disk, so each book stays a few KB in the database.
 - Browse page with search, genre filter, sorting and pagination; reader with chapter headings, saved reading progress and a dark/light theme
 - Accounts with Google or email and password, email confirmation, password reset, genre onboarding, bookmarks and favourites
 - Reviews (write, edit, delete your own once your email is confirmed; admins can moderate)
+- Comments with replies on every book (edit or delete your own; admins can remove any). Once email is set up, commenting needs a confirmed email
 - Popular and Top rated lists based on what readers do, with Gutenberg downloads as the starting order
 - Settings: theme, text size, font, line spacing, page width, interests, email, password, log out other devices, download or delete your data
 - Installable web app; books can be saved on a device and read without internet

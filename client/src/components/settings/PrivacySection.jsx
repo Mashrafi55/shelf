@@ -39,10 +39,10 @@ function PrivacySection({ account }) {
       <Row label="Log out other devices" note="You stay logged in here.">
         <Button disabled={busy} onClick={() => run('post', 'logout-others')}>Log out others</Button>
       </Row>
-      <Row label="Download my data" note="Your library, progress, bookmarks and reviews in one file.">
+      <Row label="Download my data" note="Your library, progress, bookmarks, reviews and comments in one file.">
         <Button onClick={download}>Download</Button>
       </Row>
-      <Row label="Delete my account" note="Removes your account, library, bookmarks and reviews. This cannot be undone.">
+      <Row label="Delete my account" note="Removes your account, library, bookmarks, reviews and comments. This cannot be undone.">
         {!deleting && <Button danger onClick={() => setDeleting(true)}>Delete account</Button>}
       </Row>
       {deleting && (

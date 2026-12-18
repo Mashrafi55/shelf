@@ -393,6 +393,7 @@ module.exports = {
   getBookPage,
   getBookChapters,
   getOfflineBook,
+  isHidden,
   getBookReviews,
   addReview,
   updateReview,
