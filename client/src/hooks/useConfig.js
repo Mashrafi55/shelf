@@ -4,7 +4,7 @@ import { API } from '../constants'
 
 let request = null // shared, so the settings are fetched once per visit
 
-// Public server settings, e.g. { googleClientId }. Null until loaded.
+// Public server settings, e.g. { googleClientId, emailReady }. Null until loaded.
 export default function useConfig() {
   const [config, setConfig] = useState(null)
   useEffect(() => {

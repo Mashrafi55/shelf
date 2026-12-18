@@ -1,14 +1,16 @@
 import useAuthStore from '../store/authStore'
 import useAuthStyles from '../hooks/useAuthStyles'
+import useConfig from '../hooks/useConfig'
 import useResendVerification from '../hooks/useResendVerification'
 
 // Shown only when the server explicitly says the email is unverified (older sessions have no flag)
 function VerifyBanner() {
   const { user } = useAuthStore()
   const { colors, accent } = useAuthStyles()
+  const config = useConfig()
   const { resend, sending } = useResendVerification()
 
-  if (!user || user.emailVerified !== false) return null
+  if (!user || user.emailVerified !== false || !config || config.emailReady === false) return null
 
   return (
     <div style={{

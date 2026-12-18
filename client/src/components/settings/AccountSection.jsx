@@ -11,7 +11,9 @@ const form = { display: 'flex', flexDirection: 'column', gap: '20px' }
 
 // account = the answer of GET /user/profile
 function AccountSection({ account, reload }) {
-  const googleReady = !!useConfig()?.googleClientId
+  const config = useConfig()
+  const googleReady = !!config?.googleClientId
+  const noEmail = config?.emailReady === false
   const { run, busy } = useAccountAction(reload)
   const { resend, sending } = useResendVerification()
   const [open, setOpen] = useState(null) // 'email' | 'password'
@@ -43,16 +45,21 @@ function AccountSection({ account, reload }) {
         <Button type="submit" disabled={busy || !name.trim() || name.trim() === account.name}>Save</Button>
       </form>
 
-      <Row label={account.email} note={account.emailVerified ? 'Confirmed' : 'Not confirmed yet. Check your inbox and spam folder.'}>
+      {noEmail && (
+        <Row label="Shelf cannot send emails yet" note={account.role === 'admin'
+          ? 'No links have been sent. To turn email on, run "npm run setup-email" in the server folder, then restart the server.'
+          : 'Confirming or changing your email will work once this is fixed. You can still read everything.'} />
+      )}
+      <Row label={account.email} note={account.emailVerified ? 'Confirmed' : noEmail ? 'Not confirmed yet.' : 'Not confirmed yet. Check your inbox and spam folder.'}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-          {!account.emailVerified && !account.pendingEmail && <Button disabled={sending} onClick={resend}>Resend link</Button>}
-          {open !== 'email' && <Button onClick={() => { close(); setOpen('email') }}>Change email</Button>}
+          {!noEmail && !account.emailVerified && !account.pendingEmail && <Button disabled={sending} onClick={resend}>Resend link</Button>}
+          {!noEmail && open !== 'email' && <Button onClick={() => { close(); setOpen('email') }}>Change email</Button>}
         </div>
       </Row>
       {account.pendingEmail && (
-        <Row label={`Waiting for ${account.pendingEmail}`} note="Open the link we sent there to finish the change.">
+        <Row label={`Waiting for ${account.pendingEmail}`} note={noEmail ? 'No link has been sent to this address yet.' : 'Open the link we sent there to finish the change.'}>
           <div style={{ display: 'flex', gap: '8px' }}>
-            <Button disabled={sending} onClick={resend}>Resend link</Button>
+            {!noEmail && <Button disabled={sending} onClick={resend}>Resend link</Button>}
             <Button disabled={busy} onClick={() => run('delete', 'email')}>Cancel change</Button>
           </div>
         </Row>

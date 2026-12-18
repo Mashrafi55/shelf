@@ -4,10 +4,12 @@ import axios from 'axios'
 import toast from 'react-hot-toast'
 import AuthCard from '../components/AuthCard'
 import useAuthStyles from '../hooks/useAuthStyles'
+import useConfig from '../hooks/useConfig'
 import { API } from '../constants'
 
 function ForgotPassword() {
   const { accent, label, input, button, text } = useAuthStyles()
+  const noEmail = useConfig()?.emailReady === false
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [sent, setSent] = useState(false)
@@ -27,7 +29,9 @@ function ForgotPassword() {
 
   return (
     <AuthCard title="Forgot your password?">
-      {sent ? (
+      {noEmail ? (
+        <p style={text}>Shelf cannot send emails yet, so passwords cannot be reset right now.</p>
+      ) : sent ? (
         <p style={text}>If an account exists for <strong>{email}</strong>, a reset link is on its way. It expires in 1 hour.</p>
       ) : (
         <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>

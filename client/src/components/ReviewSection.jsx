@@ -5,6 +5,7 @@ import axios from 'axios'
 import toast from 'react-hot-toast'
 import { useTheme } from '../context/ThemeContext'
 import useAuthStore from '../store/authStore'
+import useConfig from '../hooks/useConfig'
 import useResendVerification from '../hooks/useResendVerification'
 import { API, ACCENT, ACCENT_DARK, COLORS } from '../constants'
 
@@ -26,6 +27,7 @@ function Stars({ value, onChange, size = 12, accent }) {
 function ReviewSection({ bookId, reviews, onChange }) {
   const { darkMode } = useTheme()
   const { user } = useAuthStore()
+  const noEmail = useConfig()?.emailReady === false
   const colors = COLORS[darkMode ? 'dark' : 'light']
   const accent = darkMode ? ACCENT_DARK : ACCENT
 
@@ -104,8 +106,10 @@ function ReviewSection({ bookId, reviews, onChange }) {
 
       {unconfirmed && (
         <p style={{ fontFamily: font, fontSize: '14px', color: colors.muted, marginBottom: '32px' }}>
-          Confirm your email to write a review.{' '}
-          <button onClick={resend} disabled={sending} style={{ ...linkButton, fontSize: '14px' }}>{sending ? 'Sending...' : 'Resend link'}</button>
+          {noEmail ? 'Reviews open once Shelf can send confirmation emails.' : <>
+            Confirm your email to write a review.{' '}
+            <button onClick={resend} disabled={sending} style={{ ...linkButton, fontSize: '14px' }}>{sending ? 'Sending...' : 'Resend link'}</button>
+          </>}
         </p>
       )}
 
