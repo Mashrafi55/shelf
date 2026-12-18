@@ -9,7 +9,8 @@
     "seed": "node scripts/seedGutenberg.js",
     "export": "node scripts/exportBooks.js",
     "warm": "node scripts/warmCache.js",
-    "create-admin": "node scripts/createAdmin.js"
+    "create-admin": "node scripts/createAdmin.js",
+    "update-genres": "node scripts/updateGenres.js"
   },
   "keywords": [],
   "author": "",

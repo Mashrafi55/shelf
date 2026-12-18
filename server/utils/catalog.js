@@ -5,7 +5,7 @@ const fs = require('fs/promises')
 const path = require('path')
 const { promisify } = require('util')
 const gunzip = promisify(require('zlib').gunzip)
-const { formatAuthors } = require('./gutenberg')
+const { formatAuthors, cleanTitle, readCategories } = require('./gutenberg')
 
 const CATALOG_URL = 'https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz'
 const POPULAR_URL = 'https://www.gutenberg.org/browse/scores/top'
@@ -74,10 +74,10 @@ const buildCatalog = (csv, popularHtml) => {
   for (const row of rows) {
     if (row[col.Type] !== 'Text') continue
     const id = row[col['Text#']]
-    const title = row[col.Title].replace(/\s*[\r\n]+\s*/, ': ').replace(/\s*[\r\n]+\s*/g, '; ')
+    const title = cleanTitle(row[col.Title])
     const author = readAuthors(row[col.Authors])
     const language = row[col.Language]
-    const categories = row[col.Bookshelves].split('; ').filter(s => s.startsWith('Category: ')).map(s => s.slice(10))
+    const categories = readCategories(row[col.Bookshelves].split('; '))
     const english = language.split('; ').includes('en')
     const tier = popular.has(id) ? 0 : !english ? 3 : CLASSIC_RE.test(row[col.Bookshelves]) ? 1 : 2
     books.push({

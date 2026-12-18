@@ -1,5 +1,7 @@
 // Gutenberg import engine — metadata and text via gutenberg.org
 
+const { pickGenre } = require('./genre')
+
 // Node gives each address only 250ms to connect by default; on slower links every attempt
 // times out and fetch() fails with ETIMEDOUT. Give each attempt a few seconds instead.
 require('net').setDefaultAutoSelectFamilyAttemptTimeout?.(5000)
@@ -7,27 +9,6 @@ require('net').setDefaultAutoSelectFamilyAttemptTimeout?.(5000)
 // very long books (5 MB+) can take half a minute on a slow connection
 const TEXT_TIMEOUT = 60_000
 const WORDS_PER_PAGE = 800
-const GENRES = [
-  'Fiction', 'Non-Fiction', 'Philosophy', 'Science', 'History',
-  'Biography', 'Self-Help', 'Technology', 'Poetry', 'Mystery',
-  'Romance', 'Fantasy', 'Thriller', 'Classic', 'Psychology',
-  'Business', 'Travel', 'Art', 'Religion', 'Politics',
-]
-
-const GENRE_ALIASES = {
-  Mystery: ['detective', 'crime', 'murder'],
-  Romance: ['love', 'courtship'],
-  Fantasy: ['fairy', 'folklore', 'legend', 'myth', 'magic'],
-  Thriller: ['horror', 'gothic', 'suspense'],
-  History: ['historical', 'history'],
-  Biography: ['biography', 'autobiography', 'memoir'],
-  Poetry: ['poetry', 'poems'],
-  Religion: ['religion', 'christianity', 'bibl'],
-  Politics: ['politic'],
-  Travel: ['travel', 'voyage'],
-  Business: ['econom'],
-}
-
 // ---------- Metadata ----------
 
 const decodeXml = (s) => s
@@ -35,6 +16,15 @@ const decodeXml = (s) => s
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
   .replace(/&amp;/g, '&')
+
+// a line break separates title and subtitle; some records also contain a stray library code such as "$b"
+const cleanTitle = (title) => title.trim()
+  .replace(/\s*:?\s*\$[a-z]\s+/g, ': ')
+  .replace(/\s*[\r\n]+\s*/, ': ').replace(/\s*[\r\n]+\s*/g, '; ')
+
+// Gutenberg's categories are the bookshelves named "Category: ..."
+const readCategories = (shelves = []) => shelves.filter(s => s.startsWith('Category: ')).map(s => s.slice(10))
+const genreOf = (meta) => pickGenre(readCategories(meta.bookshelves), meta.subjects)
 
 // Turns Gutenberg's own RDF record into the same shape Gutendex returns
 const parseRdf = (xml, id) => {
@@ -59,14 +49,14 @@ const parseRdf = (xml, id) => {
 
   return {
     id,
-    // a line break in the record separates title and subtitle
-    title: title.replace(/\s*[\r\n]+\s*/, ': ').replace(/\s*[\r\n]+\s*/g, '; '),
+    title: cleanTitle(title),
     authors: blocks('dcterms:creator').filter(b => b.includes('<pgterms:name>')).map(b => ({
       name: text('pgterms:name', b),
       birth_year: Number(text('pgterms:birthdate', b)) || null,
       death_year: Number(text('pgterms:deathdate', b)) || null,
     })),
     subjects: blocks('dcterms:subject').filter(b => b.includes('terms/LCSH')).map(b => text('rdf:value', b)),
+    bookshelves: blocks('pgterms:bookshelf').map(b => text('rdf:value', b)).filter(Boolean),
     formats,
   }
 }
@@ -428,16 +418,6 @@ const formatAuthorName = (raw) => {
 const formatAuthors = (names = []) =>
   names.length ? names.map(formatAuthorName).join(' & ') : 'Unknown'
 
-const mapGenre = (subjects = []) => {
-  const joined = subjects.map(s => s.toLowerCase()).join(' | ')
-  const direct = GENRES.find(g => joined.includes(g.toLowerCase()))
-  if (direct) return direct
-  for (const [genre, aliases] of Object.entries(GENRE_ALIASES)) {
-    if (aliases.some(a => joined.includes(a))) return genre
-  }
-  return 'Fiction'
-}
-
 const escapeXml = (s) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
@@ -495,7 +475,7 @@ const getGutenbergBook = async (id) => {
     description: `A timeless classic by ${author}${years}.`,
     coverImage: meta.formats?.['image/jpeg'] || generateCover(meta.title, author),
     generatedCover: !meta.formats?.['image/jpeg'],
-    genre: mapGenre(meta.subjects),
+    genre: genreOf(meta),
     price: '',
     isFree: false,
     freePreviewPages: Math.min(4, pages.length),
@@ -514,6 +494,9 @@ module.exports = {
   formatAuthors,
   getGutenbergBook,
   // shared internals (reused by on-demand page fetching)
+  cleanTitle,
+  readCategories,
+  genreOf,
   fetchMeta,
   pickTextUrl,
   fetchBookText,
